@@ -1,0 +1,12 @@
+{
+  "id": "{74A88D2F-1329-06A4-9E84-EA9BC590F7EE}",
+  "author": "Loerdy",
+  "name": "MeterTile",
+  "url": "https://github.com/Loerdy/symcon-meter-tile",
+  "compatibility": {
+    "version": "9.1"
+  },
+  "version": "0.1",
+  "build": 0,
+  "date": 1797897600
+}

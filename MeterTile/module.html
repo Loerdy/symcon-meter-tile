@@ -1,0 +1,383 @@
+<style>
+    html, body { margin: 0; height: 100%; overflow: hidden; }
+
+    /* Text color and font come from the visualization. */
+    body {
+        --line: color-mix(in srgb, currentColor 18%, transparent);
+        --soft: color-mix(in srgb, currentColor 7%, transparent);
+        --warn: #d98a00;
+        --tone: #7d8590;
+    }
+    [data-type=water] { --tone: #2a86d1; }
+    [data-type=power] { --tone: #c98500; }
+    [data-type=feedin] { --tone: #2f9e5b; }
+    [data-type=gas] { --tone: #8573d6; }
+    [data-type=heat] { --tone: #d9573b; }
+
+    .tile { container: tile / size; box-sizing: border-box; height: 100%; padding: 32px 14px 12px; }
+    .layout { display: flex; flex-direction: column; gap: 12px; height: 100%; font-size: 13px; line-height: 1.3; }
+    .muted { opacity: .68; }
+    .num { font-variant-numeric: tabular-nums; }
+    [hidden] { display: none !important; }
+    button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+    button:focus-visible { outline: 2px solid var(--tone); outline-offset: 1px; }
+    svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* Meter selection: chips in a tile, cards with reading when maximized. */
+    .meters { display: flex; flex: none; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+    .meters button { flex: none; display: flex; align-items: center; gap: 6px; padding: 5px 11px 5px 7px; border-radius: 8px; background: var(--soft); text-align: left; }
+    .meters button[aria-pressed=true] { background: color-mix(in srgb, var(--tone) 26%, transparent); font-weight: 600; }
+    .meters svg { width: 17px; height: 17px; color: var(--tone); flex: none; }
+    .meters .extra { display: none; }
+
+    .detail { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; justify-content: space-evenly; gap: 10px; }
+    .head { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .badge { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-content: center; background: color-mix(in srgb, var(--tone) 20%, transparent); color: var(--tone); }
+    .badge svg { width: 21px; height: 21px; }
+    .head > div:last-child { min-width: 0; }
+    .name { font-size: 16px; font-weight: 600; }
+    .name, .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .notice { display: flex; gap: 8px; padding: 5px 10px; border-radius: 8px; background: color-mix(in srgb, var(--warn) 16%, transparent); font-weight: 600; }
+
+    /* Register: digit wheels as on a mechanical meter, decimals on red wheels. */
+    .register-box { container: register / inline-size; flex: none; }
+    .register { --max: 34px; display: flex; align-items: center; font-size: min(var(--max), calc(100cqw / (var(--n, 8) * .84 + 1.7))); }
+    .wheels { display: flex; align-items: center; gap: .07em; padding: .16em; border-radius: .22em; background: #0c0d0f; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+    .wheel { position: relative; width: .74em; height: 1.3em; overflow: hidden; border-radius: .1em; background: #24272c; color: #fff; }
+    .wheel.dec { background: #b3261e; }
+    .wheel::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(0, 0, 0, .6), transparent 32% 68%, rgba(0, 0, 0, .6)); }
+    .wheel div { transition: transform .7s cubic-bezier(.3, .8, .4, 1); }
+    .wheel span { display: block; height: 1.3em; line-height: 1.32em; text-align: center; font-weight: 600; }
+    .comma { color: #fff; font-weight: 600; width: .2em; text-align: center; align-self: flex-end; }
+    .unit { font-size: .56em; margin-left: .5em; opacity: .8; }
+
+    .stats { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .stats > div { min-width: 0; border-left: 3px solid var(--tone); padding-left: 9px; }
+    .stats b { display: block; font-size: 18px; font-weight: 600; white-space: nowrap; }
+    .stats .prev { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .chart { flex: 1 1 130px; min-height: 0; max-height: 420px; display: flex; flex-direction: column; }
+    .chart-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .pager { display: flex; align-items: center; gap: 2px; min-width: 0; }
+    .pager button { flex: none; width: 28px; height: 28px; padding: 6px; border-radius: 6px; }
+    .pager button:hover:not(:disabled) { background: var(--soft); }
+    .pager button:disabled { opacity: .25; cursor: default; }
+    .pager svg { width: 16px; height: 16px; display: block; }
+    .readout { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tabs { flex: none; display: flex; background: var(--soft); border-radius: 8px; padding: 2px; }
+    .tabs button { padding: 5px 11px; border-radius: 6px; opacity: .75; }
+    .tabs button[aria-pressed=true] { background: var(--card-color, Canvas); opacity: 1; font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
+    .bars { flex: 1; min-height: 0; display: flex; border-bottom: 1px solid var(--line); transition: opacity .2s; }
+    .bars.loading { opacity: .3; }
+    .bar { flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; padding: 0 1px; }
+    .bar i { display: block; width: 100%; max-width: 34px; margin: 0 auto; background: var(--tone); border-radius: 3px 3px 0 0; }
+    .bars.touched .bar:not(.on) i { opacity: .4; }
+    .axis { flex: none; position: relative; height: 17px; font-size: 11px; }
+    .axis span { position: absolute; top: 2px; transform: translateX(-50%); }
+
+    .empty { height: 100%; display: grid; place-content: center; text-align: center; font-size: 14px; }
+
+    /* Less important parts disappear step by step when the tile gets smaller. */
+    @container tile (max-height: 330px) or (max-width: 299px) { .chart { display: none; } }
+    @container tile (max-width: 299px) { .stats { grid-template-columns: 1fr; } .stats > div:nth-child(n+2) { display: none; } }
+    @container tile (max-width: 430px) { .tabs button { padding: 5px 8px; } .chart-head { gap: 4px; } }
+    @container tile (max-height: 215px) { .stats { display: none; } }
+    @container tile (max-height: 160px) { .head { display: none; } .layout { gap: 6px; } .detail { gap: 4px; } }
+    @container tile (max-height: 105px) { .meters { display: none; } }
+    @container tile (min-width: 430px) and (min-height: 330px) { .register { --max: 42px; } }
+
+    /* Maximized tile on a phone: the whole page scrolls. */
+    @container tile (max-width: 799px) and (min-height: 680px) {
+        .layout { overflow-y: auto; gap: 18px; font-size: 14px; }
+        .detail { flex: none; gap: 20px; justify-content: flex-start; }
+        .chart { flex: none; height: 250px; }
+        .meters { order: 2; flex-direction: column; overflow: visible; }
+        .meters button { padding: 10px 12px; gap: 10px; }
+        .meters .label { flex: 1; min-width: 0; }
+        .meters .extra { display: block; font-weight: 400; }
+    }
+
+    /* Maximized tile on tablet, wall display or desktop. */
+    @container tile (min-width: 800px) and (min-height: 480px) {
+        .layout { flex-direction: row; gap: clamp(24px, 4cqw, 60px); max-width: 1400px; margin: 0 auto; font-size: clamp(13px, 1.9cqh, 16px); }
+        .meters { flex-direction: column; width: clamp(230px, 25cqw, 330px); overflow: hidden auto; }
+        .meters button { padding: 11px 14px; gap: 12px; border-radius: 10px; }
+        .meters svg { width: 24px; height: 24px; }
+        .meters .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        .meters .extra { display: block; font-weight: 400; }
+        .detail { justify-content: flex-start; gap: clamp(14px, 3cqh, 30px); }
+        .badge { width: 46px; height: 46px; }
+        .badge svg { width: 27px; height: 27px; }
+        .name { font-size: 1.5em; }
+        .register { --max: clamp(38px, 9cqh, 76px); }
+        .stats b { font-size: 1.7em; }
+        .stats .prev, .axis { font-size: .85em; }
+        .chart { max-height: none; }
+    }
+    @media (prefers-reduced-motion: reduce) { .wheel div { transition: none; } }
+</style>
+
+<div class="tile">
+    <div class="empty muted" id="empty"></div>
+    <div class="layout" id="layout" hidden>
+        <div class="meters" id="meters"></div>
+        <div class="detail" id="detail">
+            <div class="head">
+                <div class="badge" id="badge"></div>
+                <div><div class="name" id="name"></div><div class="sub muted num" id="sub"></div></div>
+            </div>
+            <div class="notice" id="notice" role="status"></div>
+            <div class="register-box"><div class="register num" id="register" role="img"><div class="wheels" id="wheels"></div><div class="unit" id="unit"></div></div></div>
+            <div class="stats num" id="stats"></div>
+            <div class="chart" id="chart">
+                <div class="chart-head">
+                    <div class="pager">
+                        <button type="button" id="older"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+                        <div class="readout num" id="readout" aria-live="polite"></div>
+                        <button type="button" id="newer"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+                    </div>
+                    <div class="tabs" id="tabs">
+                        <button type="button" data-range="day"></button><button type="button" data-range="month"></button><button type="button" data-range="year"></button>
+                    </div>
+                </div>
+                <div class="bars" id="bars" role="img"></div>
+                <div class="axis muted num" id="axis"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    var ICONS = {
+        water: '<path d="M12 3s6.5 6.6 6.5 11.2a6.5 6.5 0 0 1-13 0C5.5 9.6 12 3 12 3z"/><path d="M9 14.500a3 3 0 0 0 3 3"/>',
+        power: '<path d="M13 2.5 5 13.500h6.500L10.5 21.5 19 10.500h-6.500z"/>',
+        feedin: '<circle cx="12" cy="12" r="4"/><path d="M12 3v1.500M12 19.500V21M3 12h1.500M19.5 12H21M5.6 5.600l1.1 1.100M17.3 17.300l1.1 1.100M5.6 18.400l1.1-1.100M17.3 6.700l1.1-1.1"/>',
+        gas: '<path d="M12 21a6.5 6.5 0 0 1-6.5-6.500C5.5 10 10 8 10.5 3c4 2 8 6.5 8 11.500A6.5 6.5 0 0 1 12 21z"/><path d="M12 21a2.8 2.8 0 0 1-2.8-2.800c0-1.900 1.8-2.7 2.8-4.7 1 2 2.8 2.8 2.8 4.700A2.8 2.8 0 0 1 12 21z"/>',
+        heat: '<path d="M7 20c-3-3.5 3-5.5 0-9s2-5 0-7M12.5 20c-3-3.5 3-5.5 0-9s2-5 0-7M18 20c-3-3.5 3-5.5 0-9s2-5 0-7"/>',
+        other: '<circle cx="12" cy="12" r="8.5"/><path d="m12 13 4-4"/>'
+    };
+    var TYPES = { water: 'Water', power: 'Electricity', feedin: 'Electricity feed-in', gas: 'Gas', heat: 'Heat', other: 'Meter' };
+    var SMALLER = { 'm³': ['l', 1000], 'MWh': ['kWh', 1000] };
+    var meters = [], time = 0, selected = 0, range = 'day', offset = 0, cache = {};
+    var $ = function (id) { return document.getElementById(id); };
+    var icon = function (type) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[type] + '</svg>'; };
+    var title = function (meter) { return meter.name || translate(TYPES[meter.type]); };
+
+    [['day', 'Day'], ['month', 'Month'], ['year', 'Year']].forEach(function (tab) { document.querySelector('[data-range=' + tab[0] + ']').textContent = translate(tab[1]); });
+    $('older').setAttribute('aria-label', translate('Earlier'));
+    $('newer').setAttribute('aria-label', translate('Later'));
+
+    // Small amounts are easier to read in the smaller unit: 0.257 m³ -> 257 l
+    function amount(value, meter) {
+        var unit = meter.unit, smaller = SMALLER[unit];
+        if (smaller && value < 1 && !(unit === 'm³' && meter.type === 'gas')) {
+            unit = smaller[0];
+            value *= smaller[1];
+            return value.toLocaleString([], { maximumFractionDigits: unit === 'l' ? 0 : 1 }) + ' ' + unit;
+        }
+        return value.toLocaleString([], { maximumFractionDigits: value < 10 ? 2 : value < 1000 ? 1 : 0 }) + ' ' + unit;
+    }
+
+    function reading(meter) {
+        return meter.value === null ? '–' : meter.value.toLocaleString([], { minimumFractionDigits: meter.digits, maximumFractionDigits: meter.digits }) + ' ' + meter.unit;
+    }
+
+    function handleMessage(message) {
+        var data = typeof message === 'string' ? JSON.parse(message) : message;
+        if (data.type === 'state') {
+            // Offsets count from today, so earlier periods are only valid on the same day.
+            if (new Date(time * 1000).toDateString() !== new Date(data.time * 1000).toDateString() || meters.length !== data.meters.length) { cache = {}; }
+            meters = data.meters;
+            time = data.time;
+            selected = Math.min(selected, Math.max(0, meters.length - 1));
+            render();
+        } else if (data.type === 'values') {
+            data.values.forEach(function (value, index) { if (meters[index]) { meters[index].value = value; } });
+            if (meters.length) { renderMeters(); renderRegister(); }
+        } else if (data.type === 'series') {
+            cache[[data.meter, data.range, data.offset]] = data.series;
+            if (data.meter === selected && data.range === range && data.offset === offset) { renderChart(); }
+        }
+    }
+
+    function render() {
+        $('layout').hidden = !meters.length;
+        $('empty').hidden = !!meters.length;
+        if (!meters.length) {
+            $('empty').textContent = translate('No meter configured');
+            return;
+        }
+        var meter = meters[selected], notices = [];
+        $('detail').dataset.type = meter.type;
+        $('badge').innerHTML = icon(meter.type);
+        $('name').textContent = title(meter);
+        $('sub').textContent = [meter.name ? translate(TYPES[meter.type]) : '', meter.location, meter.number ? translate('No.') + ' ' + meter.number : ''].filter(Boolean).join(' · ');
+
+        if (meter.problem === 'variable') { notices.push(translate('The variable is missing')); }
+        if (meter.problem === 'archive') { notices.push(translate('Not archived as counter – no consumption available')); }
+        if (meter.calibratedUntil > 0) {
+            var year = new Date(time * 1000).getFullYear();
+            if (year > meter.calibratedUntil) { notices.push(translate('Calibration expired in %s').replace('%s', meter.calibratedUntil)); }
+            if (year === meter.calibratedUntil) { notices.push(translate('Calibration expires at the end of the year')); }
+        }
+        $('notice').textContent = notices.join(' · ');
+        $('notice').hidden = !notices.length;
+
+        renderMeters();
+        renderRegister();
+        renderStats();
+        renderChart();
+    }
+
+    function renderMeters() {
+        var scroll = $('meters').scrollLeft;
+        $('meters').hidden = meters.length < 2;
+        $('meters').replaceChildren.apply($('meters'), meters.map(function (meter, index) {
+            var button = document.createElement('button'), label = document.createElement('span'), extra = document.createElement('span');
+            button.type = 'button';
+            button.dataset.type = meter.type;
+            button.setAttribute('aria-pressed', index === selected);
+            button.innerHTML = icon(meter.type);
+            label.className = 'label';
+            label.textContent = title(meter);
+            extra.className = 'extra num muted';
+            extra.textContent = reading(meter) + (meter.series ? ' · ' + translate('today') + ' ' + amount(meter.series.day.total, meter) : '');
+            label.append(extra);
+            button.append(label);
+            button.addEventListener('click', function () { selected = index; offset = 0; $('wheels').replaceChildren(); render(); });
+            return button;
+        }));
+        $('meters').scrollLeft = scroll;
+    }
+
+    function renderRegister() {
+        var meter = meters[selected];
+        var parts = meter.value === null ? ['-----', ''] : Math.max(0, meter.value).toFixed(meter.digits).split('.');
+        var whole = parts[0].padStart(5, '0'), decimals = parts[1] || '', digits = whole + decimals;
+        var wheels = $('wheels'), key = whole.length + '.' + decimals.length;
+        if (wheels.dataset.key !== key || !wheels.children.length) {
+            wheels.dataset.key = key;
+            wheels.replaceChildren();
+            digits.split('').forEach(function (digit, index) {
+                if (index === whole.length) {
+                    var comma = document.createElement('div');
+                    comma.className = 'comma';
+                    comma.textContent = ',';
+                    wheels.append(comma);
+                }
+                var wheel = document.createElement('div'), strip = document.createElement('div');
+                wheel.className = 'wheel' + (index >= whole.length ? ' dec' : '');
+                strip.innerHTML = '0123456789–'.split('').map(function (sign) { return '<span>' + sign + '</span>'; }).join('');
+                wheel.append(strip);
+                wheels.append(wheel);
+            });
+            $('register').style.setProperty('--n', digits.length);
+        }
+        wheels.querySelectorAll('.wheel > div').forEach(function (strip, index) {
+            var position = digits[index] === '-' ? 10 : Number(digits[index]);
+            strip.style.transform = 'translateY(' + -1.3 * position + 'em)';
+        });
+        $('unit').textContent = meter.unit;
+        $('register').setAttribute('aria-label', reading(meter));
+    }
+
+    function renderStats() {
+        var meter = meters[selected];
+        $('stats').hidden = !meter.series;
+        if (!meter.series) { return; }
+        $('stats').replaceChildren.apply($('stats'), [['day', 'Today', 'Yesterday'], ['month', 'This month', 'Last month'], ['year', 'This year', 'Last year']].map(function (entry) {
+            var box = document.createElement('div'), label = document.createElement('span'), value = document.createElement('b'), previous = document.createElement('div');
+            label.className = 'muted';
+            label.textContent = translate(entry[1]);
+            value.textContent = amount(meter.series[entry[0]].total, meter);
+            previous.className = 'prev muted';
+            previous.textContent = translate(entry[2]) + ' ' + amount(meter.series[entry[0]].previous, meter);
+            box.append(label, value, previous);
+            return box;
+        }));
+    }
+
+    function currentSeries() {
+        return offset === 0 ? meters[selected].series[range] : cache[[selected, range, offset]];
+    }
+
+    function startOf(series) {
+        var parts = series.start.split('-').map(Number);
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+    }
+
+    function slotLabel(series, index) {
+        var start = startOf(series);
+        if (range === 'day') { return index + '–' + (index + 1) + ' ' + translate("o'clock"); }
+        return range === 'month'
+            ? new Date(start.getFullYear(), start.getMonth(), index + 1).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
+            : new Date(start.getFullYear(), index, 1).toLocaleDateString([], { month: 'long' });
+    }
+
+    function showTotal() {
+        var series = currentSeries(), start = startOf(series), label;
+        if (offset === 0) {
+            label = translate({ day: 'Today', month: 'This month', year: 'This year' }[range]);
+        } else {
+            label = start.toLocaleDateString([], { day: { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' }, month: { month: 'long', year: 'numeric' }, year: { year: 'numeric' } }[range]);
+        }
+        $('readout').textContent = label + ': ' + amount(series.total, meters[selected]);
+        $('bars').classList.remove('touched');
+        document.querySelectorAll('.bar.on').forEach(function (bar) { bar.classList.remove('on'); });
+    }
+
+    function renderChart() {
+        var meter = meters[selected];
+        $('chart').hidden = !meter.series;
+        if (!meter.series) { return; }
+        document.querySelectorAll('#tabs button').forEach(function (button) { button.setAttribute('aria-pressed', button.dataset.range === range); });
+        $('newer').disabled = offset === 0;
+
+        var series = currentSeries();
+        $('bars').classList.toggle('loading', !series);
+        if (!series) {
+            $('readout').textContent = '…';
+            requestAction('LoadSeries', JSON.stringify({ meter: selected, range: range, offset: offset }));
+            return;
+        }
+
+        var max = Math.max.apply(null, series.values) || 1;
+        $('bars').replaceChildren.apply($('bars'), series.values.map(function (value, index) {
+            var bar = document.createElement('div'), fill = document.createElement('i');
+            bar.className = 'bar';
+            fill.style.height = value > 0 ? 'max(2px, ' + value / max * 100 + '%)' : '0';
+            bar.append(fill);
+            var show = function () {
+                showTotal();
+                bar.classList.add('on');
+                $('bars').classList.add('touched');
+                $('readout').textContent = slotLabel(series, index) + ': ' + amount(value, meter);
+            };
+            bar.addEventListener('pointerenter', show);
+            bar.addEventListener('click', show);
+            return bar;
+        }));
+        $('bars').setAttribute('aria-label', series.values.map(function (value, index) { return slotLabel(series, index) + ' ' + amount(value, meter); }).join(', '));
+
+        var ticks = { day: [0, 6, 12, 18], month: [0, 6, 13, 20, 27], year: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] }[range];
+        $('axis').replaceChildren.apply($('axis'), ticks.map(function (index) {
+            var tick = document.createElement('span');
+            tick.style.left = (index + (range === 'day' ? 0 : .5)) / series.values.length * 100 + '%';
+            if (range === 'day' && index === 0) { tick.style.transform = 'none'; }
+            tick.textContent = range === 'day' ? index + ':00' : range === 'month' ? index + 1 + '.' : new Date(2026, index, 1).toLocaleDateString([], { month: 'narrow' });
+            return tick;
+        }));
+        showTotal();
+    }
+
+    $('bars').addEventListener('pointerleave', function (event) { if (event.pointerType === 'mouse' && meters.length && currentSeries()) { showTotal(); } });
+    $('older').addEventListener('click', function () { offset++; renderChart(); });
+    $('newer').addEventListener('click', function () { offset = Math.max(0, offset - 1); renderChart(); });
+    $('tabs').addEventListener('click', function (event) {
+        if (event.target.dataset.range) {
+            range = event.target.dataset.range;
+            offset = 0;
+            renderChart();
+        }
+    });
+</script>

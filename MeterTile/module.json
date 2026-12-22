@@ -1,0 +1,15 @@
+{
+  "id": "{86E0924F-E6CD-89FC-AF18-5682CFD90B76}",
+  "name": "MeterTile",
+  "type": 3,
+  "vendor": "",
+  "aliases": [
+    "Zähler-Kachel",
+    "Zähler-Anzeige"
+  ],
+  "url": "https://github.com/Loerdy/symcon-meter-tile",
+  "parentRequirements": [],
+  "childRequirements": [],
+  "implemented": [],
+  "prefix": "METT"
+}

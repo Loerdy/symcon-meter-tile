@@ -1,0 +1,43 @@
+{
+  "translations": {
+    "de": {
+      "One row per meter reading. Consumption and chart require that the variable is archived with the aggregation type \"Counter\".": "Eine Zeile je Zählerstand. Für Verbrauch und Diagramm muss die Variable mit dem Aggregationstyp „Zähler“ archiviert sein.",
+      "Meters": "Zähler",
+      "Name": "Name",
+      "Type": "Typ",
+      "Variable": "Variable",
+      "Meter number": "Zählernummer",
+      "Location": "Standort",
+      "Unit (empty = by type)": "Einheit (leer = nach Typ)",
+      "Decimals": "Nachkommastellen",
+      "Calibrated until (year, 0 = none)": "Geeicht bis (Jahr, 0 = ohne)",
+      "At least one variable is missing or is not a number.": "Mindestens eine Variable fehlt oder ist keine Zahl.",
+      "Water": "Wasser",
+      "Electricity": "Strom",
+      "Electricity feed-in": "Einspeisung",
+      "Gas": "Gas",
+      "Heat": "Wärme",
+      "Other": "Sonstiges",
+      "Meter": "Zähler",
+      "Day": "Tag",
+      "Month": "Monat",
+      "Year": "Jahr",
+      "Earlier": "Früher",
+      "Later": "Später",
+      "No meter configured": "Noch kein Zähler eingerichtet",
+      "No.": "Nr.",
+      "The variable is missing": "Die Variable fehlt",
+      "Not archived as counter – no consumption available": "Nicht als Zähler archiviert – kein Verbrauch verfügbar",
+      "Calibration expired in %s": "Eichung %s abgelaufen",
+      "Calibration expires at the end of the year": "Eichung läuft Ende des Jahres ab",
+      "today": "heute",
+      "Today": "Heute",
+      "Yesterday": "Gestern",
+      "This month": "Dieser Monat",
+      "Last month": "Vormonat",
+      "This year": "Dieses Jahr",
+      "Last year": "Vorjahr",
+      "o'clock": "Uhr"
+    }
+  }
+}

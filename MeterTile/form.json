@@ -1,0 +1,41 @@
+{
+  "elements": [
+    { "type": "Label", "caption": "One row per meter reading. Consumption and chart require that the variable is archived with the aggregation type \"Counter\"." },
+    {
+      "type": "List",
+      "name": "Meters",
+      "caption": "Meters",
+      "rowCount": 8,
+      "add": true,
+      "delete": true,
+      "changeOrder": true,
+      "columns": [
+        { "caption": "Name", "name": "Name", "width": "auto", "add": "", "edit": { "type": "ValidationTextBox" } },
+        {
+          "caption": "Type", "name": "Type", "width": "170px", "add": "water",
+          "edit": {
+            "type": "Select",
+            "options": [
+              { "caption": "Water", "value": "water" },
+              { "caption": "Electricity", "value": "power" },
+              { "caption": "Electricity feed-in", "value": "feedin" },
+              { "caption": "Gas", "value": "gas" },
+              { "caption": "Heat", "value": "heat" },
+              { "caption": "Other", "value": "other" }
+            ]
+          }
+        },
+        { "caption": "Variable", "name": "VariableID", "width": "300px", "add": 0, "edit": { "type": "SelectVariable", "validVariableTypes": [1, 2] } },
+        { "caption": "Meter number", "name": "Number", "width": "170px", "add": "", "edit": { "type": "ValidationTextBox" } },
+        { "caption": "Location", "name": "Location", "width": "150px", "add": "", "edit": { "type": "ValidationTextBox" } },
+        { "caption": "Unit (empty = by type)", "name": "Unit", "width": "170px", "add": "", "edit": { "type": "ValidationTextBox" } },
+        { "caption": "Decimals", "name": "Digits", "width": "110px", "add": 3, "edit": { "type": "NumberSpinner", "minimum": 0, "maximum": 4 } },
+        { "caption": "Calibrated until (year, 0 = none)", "name": "CalibratedUntil", "width": "230px", "add": 0, "edit": { "type": "NumberSpinner", "minimum": 0, "maximum": 2100 } }
+      ]
+    }
+  ],
+  "actions": [],
+  "status": [
+    { "code": 201, "icon": "error", "caption": "At least one variable is missing or is not a number." }
+  ]
+}
