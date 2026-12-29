@@ -62,7 +62,12 @@
       "Consumption": "Verbrauch",
       "Per day": "Pro Tag",
       "since": "seit",
-      "No archive data for this period": "Keine Archivdaten für diesen Zeitraum"
+      "No archive data for this period": "Keine Archivdaten für diesen Zeitraum",
+      "Reading dates from": "Ablesedaten von",
+      "Also use the reading dates of": "Ablesedaten übernehmen von",
+      "No other meter": "Keinem anderen Zähler",
+      "Missing meter": "Fehlender Zähler",
+      "Only the dates are taken over, also those added later. To enter a meter reading for such a date, add the date below. New meters can be selected after applying the changes.": "Übernommen werden nur die Daten, auch später ergänzte. Für einen Zählerstand zu einem solchen Datum das Datum unten eintragen. Neue Zähler sind nach dem Übernehmen der Änderungen auswählbar."
     }
   }
 }

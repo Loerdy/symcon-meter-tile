@@ -25,6 +25,7 @@ Das Modul zeigt Wasser-, Strom-, Gas- und Wärmezähler in einer eigenen Kachel 
 | Nachkommastellen | Zahl der roten Rollen im Zählwerk |
 | Geeicht bis | Jahr; im Ablaufjahr und danach erscheint ein Hinweis. 0 schaltet ihn aus |
 | Ablesungen | beliebig viele Ablesetage im Format TT.MM.JJJJ; leer lassen, wenn sie nicht gebraucht werden. Der Zählerstand ist freiwillig, 0 bedeutet unbekannt |
+| Ablesedaten übernehmen von | verwendet zusätzlich die Ablesetage eines anderen Zählers derselben Instanz, zum Beispiel für den Außenwasserzähler die des Hauszählers. Zählerstände werden nicht übernommen |
 
 Ein Stromzähler mit Bezug und Einspeisung bekommt zwei Zeilen mit derselben Zählernummer. Mehrere Zähler lassen sich in der Kachel umschalten; für getrennte Kacheln mehrere Instanzen anlegen.
 
@@ -37,6 +38,7 @@ Die neueste Ablesung bestimmt den Verbrauch „Seit Ablesung“. Zwischen je zwe
 - Die Balken im Reiter „Ablesung“ kommen immer aus dem Archiv. Ihre Summe kann deshalb etwas vom genau berechneten Verbrauch abweichen.
 - Nach einem Zählerwechsel Datum und Zählerstand des neuen Zählers als weitere Ablesung eintragen. Ist ein Stand niedriger als der vorherige, wird der Zeitraum davor aus dem Archiv berechnet.
 - Hat ein Zähler kein Ablesedatum, zeigt die normale Kachel für ihn den Verbrauch dieses Jahres.
+- Bei übernommenen Ablesetagen zählt das Archiv. Wer genau rechnen will, trägt das Datum beim Zähler selbst noch einmal mit dessen Stand ein.
 
 ## Kachel
 

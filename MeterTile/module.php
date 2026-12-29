@@ -88,6 +88,40 @@ class MeterTile extends IPSModuleStrict
         $this->sendState();
     }
 
+    // Offers the configured meters as source for the reading dates.
+    public function GetConfigurationForm(): string
+    {
+        $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true);
+        $meters = $this->readMeters();
+        $options = [];
+        foreach ($meters as $meter) {
+            if ($meter['VariableID'] > 0) {
+                $caption = $meter['Name'] !== '' ? $meter['Name'] : $this->Translate('Meter') . ' ' . $meter['VariableID'];
+                $options[$meter['VariableID']] ??= ['caption' => $caption, 'value' => $meter['VariableID']];
+            }
+        }
+        // A removed source stays selectable, so the dialog keeps the stored value.
+        foreach ($meters as $meter) {
+            $source = $meter['ReadingsFrom'];
+            if ($source > 0) {
+                $options[$source] ??= ['caption' => $this->Translate('Missing meter') . ' ' . $source, 'value' => $source];
+            }
+        }
+        foreach ($form['elements'] as &$element) {
+            if (($element['name'] ?? '') !== 'Meters') {
+                continue;
+            }
+            foreach ($element['form'] as &$field) {
+                if (($field['name'] ?? '') === 'ReadingsFrom') {
+                    $field['options'] = array_merge($field['options'], array_values($options));
+                }
+            }
+            unset($field);
+        }
+        unset($element);
+        return json_encode($form, JSON_INVALID_UTF8_SUBSTITUTE);
+    }
+
     // Version 0.1 stored a single reading per meter in three fields; it becomes the first entry of the list.
     public function Migrate(string $JSONData): string
     {
@@ -178,7 +212,7 @@ class MeterTile extends IPSModuleStrict
             return [];
         }
 
-        return array_map(static function (array $row): array {
+        $meters = array_map(static function (array $row): array {
             $type = (string) ($row['Type'] ?? 'other');
             $type = isset(self::DEFAULT_UNITS[$type]) ? $type : 'other';
             $unit = trim((string) ($row['Unit'] ?? ''));
@@ -191,9 +225,41 @@ class MeterTile extends IPSModuleStrict
                 'Unit'            => $unit !== '' ? $unit : self::DEFAULT_UNITS[$type],
                 'Digits'          => max(0, min(4, (int) ($row['Digits'] ?? 3))),
                 'CalibratedUntil' => max(0, (int) ($row['CalibratedUntil'] ?? 0)),
+                'ReadingsFrom'    => max(0, (int) ($row['ReadingsFrom'] ?? 0)),
                 'Readings'        => self::readReadings($row['Readings'] ?? self::readLegacyReading($row))
             ];
         }, array_values(array_filter($rows, 'is_array')));
+
+        $lists = array_map(static fn (array $meter): array => self::addLinkedDates($meter, $meters), $meters);
+        foreach ($lists as $index => $list) {
+            $meters[$index]['Readings']['list'] = $list;
+        }
+        return $meters;
+    }
+
+    // Adds the reading dates of the linked meter, also if that one is linked itself. Meter readings are never
+    // taken over: they belong to one meter and come from its own entry for the same date.
+    private static function addLinkedDates(array $meter, array $meters): array
+    {
+        $byID = [];
+        foreach ($meters as $other) {
+            $byID[$other['VariableID']] ??= $other;
+        }
+        $list = [];
+        foreach ($meter['Readings']['list'] as $reading) {
+            $list[$reading['date']->format('Y-m-d')] = $reading;
+        }
+        $visited = [$meter['VariableID'] => true];
+        $source = $meter['ReadingsFrom'];
+        while ($source > 0 && isset($byID[$source]) && !isset($visited[$source])) {
+            $visited[$source] = true;
+            foreach ($byID[$source]['Readings']['list'] as $reading) {
+                $list[$reading['date']->format('Y-m-d')] ??= ['date' => $reading['date'], 'value' => null];
+            }
+            $source = $byID[$source]['ReadingsFrom'];
+        }
+        krsort($list);
+        return array_values($list);
     }
 
     // Returns valid readings as [date, value or null], newest first, and whether a date had to be ignored.

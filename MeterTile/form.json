@@ -31,7 +31,8 @@
         { "caption": "Unit", "name": "Unit", "width": "100px", "add": "", "visible": false, "save": true },
         { "caption": "Decimals", "name": "Digits", "width": "110px", "add": 3, "visible": false, "save": true },
         { "caption": "Calibrated until", "name": "CalibratedUntil", "width": "130px", "add": 0, "visible": false, "save": true },
-        { "caption": "Readings", "name": "Readings", "width": "150px", "add": [], "visible": false, "save": true, "edit": { "type": "List" } }
+        { "caption": "Readings", "name": "Readings", "width": "150px", "add": [], "visible": false, "save": true, "edit": { "type": "List" } },
+        { "caption": "Reading dates from", "name": "ReadingsFrom", "width": "150px", "add": 0, "visible": false, "save": true }
       ],
       "form": [
         {
@@ -68,6 +69,11 @@
         },
         { "type": "NumberSpinner", "name": "CalibratedUntil", "caption": "Calibrated until (year, 0 = none)", "minimum": 0, "maximum": 2100 },
         { "type": "Label", "caption": "The latest reading starts the current period, earlier ones are the limits of the periods before. With meter readings the consumption is calculated exactly, otherwise from the archive starting at midnight." },
+        {
+          "type": "Select", "name": "ReadingsFrom", "caption": "Also use the reading dates of", "width": "620px",
+          "options": [ { "caption": "No other meter", "value": 0 } ]
+        },
+        { "type": "Label", "caption": "Only the dates are taken over, also those added later. To enter a meter reading for such a date, add the date below. New meters can be selected after applying the changes." },
         {
           "type": "List", "name": "Readings", "caption": "Readings", "rowCount": 5, "add": true, "delete": true,
           "columns": [
