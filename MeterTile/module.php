@@ -12,7 +12,6 @@ class MeterTile extends IPSModuleStrict
     private const LEVEL_HOUR = 0;
     private const LEVEL_DAY = 1;
     private const LEVEL_MONTH = 3;
-    private const LEVEL_YEAR = 4;
 
     private const TIMER_VALUES = 'SendValues';
     private const TIMER_STATE = 'SendState';
@@ -29,11 +28,11 @@ class MeterTile extends IPSModuleStrict
         'other'  => ''
     ];
 
-    // Range => [level of the bars, level of the whole period]
+    // Range => aggregation level of the bars
     private const RANGES = [
-        'day'   => [self::LEVEL_HOUR, self::LEVEL_DAY],
-        'month' => [self::LEVEL_DAY, self::LEVEL_MONTH],
-        'year'  => [self::LEVEL_MONTH, self::LEVEL_YEAR]
+        'day'   => self::LEVEL_HOUR,
+        'month' => self::LEVEL_DAY,
+        'year'  => self::LEVEL_MONTH
     ];
 
     public function Create(): void
@@ -41,6 +40,7 @@ class MeterTile extends IPSModuleStrict
         parent::Create();
 
         $this->RegisterPropertyString('Meters', '[]');
+        $this->RegisterPropertyString('TileConsumption', 'year');
         $this->RegisterTimer(self::TIMER_VALUES, 0, 'IPS_RequestAction(' . $this->InstanceID . ', "' . self::TIMER_VALUES . '", true);');
         $this->RegisterTimer(self::TIMER_STATE, 0, 'IPS_RequestAction(' . $this->InstanceID . ', "' . self::TIMER_STATE . '", true);');
         $this->RegisterMessage(0, IPS_KERNELSTARTED);
@@ -156,9 +156,24 @@ class MeterTile extends IPSModuleStrict
                 'Location'        => trim((string) ($row['Location'] ?? '')),
                 'Unit'            => $unit !== '' ? $unit : self::DEFAULT_UNITS[$type],
                 'Digits'          => max(0, min(4, (int) ($row['Digits'] ?? 3))),
-                'CalibratedUntil' => max(0, (int) ($row['CalibratedUntil'] ?? 0))
+                'CalibratedUntil' => max(0, (int) ($row['CalibratedUntil'] ?? 0)),
+                'ReadingDate'     => self::parseDate($row['ReadingDate'] ?? null),
+                'ReadingValue'    => ($row['ReadingValueKnown'] ?? false) === true ? (float) ($row['ReadingValue'] ?? 0) : null
             ];
         }, array_values(array_filter($rows, 'is_array')));
+    }
+
+    // SelectDate stores a JSON object with year, month and day; all are 0 if no date is selected.
+    private static function parseDate(mixed $value): ?DateTimeImmutable
+    {
+        $date = is_string($value) ? json_decode($value, true) : $value;
+        if (!is_array($date)) {
+            return null;
+        }
+        $year = (int) ($date['year'] ?? 0);
+        $month = (int) ($date['month'] ?? 0);
+        $day = (int) ($date['day'] ?? 0);
+        return $year >= 1970 && checkdate($month, $day, $year) ? (new DateTimeImmutable('today'))->setDate($year, $month, $day) : null;
     }
 
     private function isUsable(int $variableID): bool
@@ -171,19 +186,16 @@ class MeterTile extends IPSModuleStrict
     private function getState(): array
     {
         $archiveID = $this->getArchiveID();
+        $firstTimes = $this->getFirstTimes($archiveID);
         $meters = [];
         foreach ($this->readMeters() as $meter) {
             $variableID = $meter['VariableID'];
             $usable = $this->isUsable($variableID);
             $counter = $usable && $this->isCounter($archiveID, $variableID);
-            $series = null;
-            if ($counter) {
-                $series = [];
-                foreach (array_keys(self::RANGES) as $range) {
-                    $series[$range] = $this->getSeries($archiveID, $variableID, $range, 0);
-                }
-            }
+            $first = $firstTimes[$variableID] ?? null;
+            $series = $counter ? $this->getAllSeries($archiveID, $variableID, $first) : null;
             $meters[] = [
+                'id'              => $variableID,
                 'name'            => $meter['Name'],
                 'type'            => $meter['Type'],
                 'number'          => $meter['Number'],
@@ -192,12 +204,24 @@ class MeterTile extends IPSModuleStrict
                 'digits'          => $meter['Digits'],
                 'calibratedUntil' => $meter['CalibratedUntil'],
                 'value'           => $usable ? (float) GetValue($variableID) : null,
-                'problem'         => !$usable ? 'variable' : (!$counter ? 'archive' : ''),
-                'series'          => $series
+                'problem'         => match (true) {
+                    !$usable         => 'variable',
+                    !$counter        => 'archive',
+                    $series === null => 'unavailable',
+                    default          => ''
+                },
+                'first'           => $first?->format('Y-m-d'),
+                'series'          => $series,
+                'reading'         => $this->getReading($meter, $series !== null ? $archiveID : 0, $first)
             ];
         }
 
-        return ['type' => 'state', 'time' => time(), 'meters' => $meters];
+        return [
+            'type'        => 'state',
+            'time'        => time(),
+            'consumption' => $this->ReadPropertyString('TileConsumption') === 'reading' ? 'reading' : 'year',
+            'meters'      => $meters
+        ];
     }
 
     private function sendState(): void
@@ -233,15 +257,17 @@ class MeterTile extends IPSModuleStrict
 
         $archiveID = $this->getArchiveID();
         $variableID = $meters[$index]['VariableID'];
-        if (!$this->isUsable($variableID) || !$this->isCounter($archiveID, $variableID)) {
-            return;
-        }
+        // Without an answer the tile would wait forever, so failures are answered with null.
+        $series = $this->isUsable($variableID) && $this->isCounter($archiveID, $variableID)
+            ? $this->getSeries($archiveID, $variableID, $range, $offset, $this->getFirstTimes($archiveID)[$variableID] ?? null)
+            : null;
         $this->send([
             'type'   => 'series',
             'meter'  => $index,
+            'id'     => $variableID,
             'range'  => $range,
             'offset' => $offset,
-            'series' => $this->getSeries($archiveID, $variableID, $range, $offset)
+            'series' => $series
         ]);
     }
 
@@ -262,19 +288,75 @@ class MeterTile extends IPSModuleStrict
             && AC_GetAggregationType($archiveID, $variableID) === self::AGGREGATION_COUNTER;
     }
 
-    private function getSeries(int $archiveID, int $variableID, string $range, int $offset): array
+    // Returns the first day with archived data by variable ID.
+    private function getFirstTimes(int $archiveID): array
     {
-        [$barLevel, $periodLevel] = self::RANGES[$range];
-        $start = $this->getStart($range, $offset);
-        $end = $this->getStart($range, $offset - 1);
+        $days = [];
+        foreach ($archiveID > 0 ? AC_GetAggregationVariables($archiveID, false) : [] as $variable) {
+            if ($variable['FirstTime'] > 0) {
+                $days[$variable['VariableID']] = (new DateTimeImmutable('today'))->setTimestamp($variable['FirstTime'])->setTime(0, 0);
+            }
+        }
+        return $days;
+    }
 
+    private function getAllSeries(int $archiveID, int $variableID, ?DateTimeImmutable $first): ?array
+    {
+        $all = [];
+        foreach (array_keys(self::RANGES) as $range) {
+            $series = $this->getSeries($archiveID, $variableID, $range, 0, $first);
+            if ($series === null) {
+                return null;
+            }
+            $all[$range] = $series;
+        }
+        return $all;
+    }
+
+    // Returns null if the archive does not answer; this must not look like a consumption of 0.
+    private function getSeries(int $archiveID, int $variableID, string $range, int $offset, ?DateTimeImmutable $first): ?array
+    {
+        $start = $this->getStart($range, $offset);
+        $previousStart = $this->getStart($range, $offset + 1);
+        $values = $this->getBars($archiveID, $variableID, $range, $start, $this->getStart($range, $offset - 1));
+        $previousValues = $this->getBars($archiveID, $variableID, $range, $previousStart, $start);
+        if ($values === null || $previousValues === null) {
+            return null;
+        }
+
+        $previous = null;
+        if ($first !== null && $first <= $previousStart) {
+            $previous = $offset > 0
+                ? array_sum($previousValues)
+                : $this->getPreviousUntilNow($archiveID, $variableID, $range, $previousStart, $previousValues);
+            if ($previous === null) {
+                return null;
+            }
+        }
+
+        return [
+            'start'          => $start->format('Y-m-d'),
+            'since'          => $first !== null && $first > $start ? $first->format('Y-m-d') : null,
+            'values'         => $this->roundAll($values),
+            'total'          => round(array_sum($values), 4),
+            'previousValues' => $first !== null && $first < $start ? $this->roundAll($previousValues) : null,
+            'previous'       => $previous === null ? null : round($previous, 4)
+        ];
+    }
+
+    private function getBars(int $archiveID, int $variableID, string $range, DateTimeImmutable $start, DateTimeImmutable $end): ?array
+    {
+        $records = $this->getAggregated($archiveID, $variableID, self::RANGES[$range], $start, $end);
+        if ($records === null) {
+            return null;
+        }
         $count = match ($range) {
             'day'   => 24,
             'month' => (int) $start->format('t'),
             'year'  => 12
         };
         $values = array_fill(0, $count, 0.0);
-        foreach ($this->getAggregated($archiveID, $variableID, $barLevel, $start, $end) as $record) {
+        foreach ($records as $record) {
             $slot = match ($range) {
                 'day'   => (int) date('G', $record['TimeStamp']),
                 'month' => (int) date('j', $record['TimeStamp']) - 1,
@@ -283,18 +365,116 @@ class MeterTile extends IPSModuleStrict
             // For counters "Avg" holds the consumption. Adding also covers the doubled hour in autumn.
             $values[$slot] += $record['Avg'];
         }
+        return $values;
+    }
 
-        $previous = 0.0;
-        foreach ($this->getAggregated($archiveID, $variableID, $periodLevel, $this->getStart($range, $offset + 1), $start) as $record) {
-            $previous += $record['Avg'];
+    // Consumption of the previous period up to the same point in time. The running hour or day counts proportionally.
+    private function getPreviousUntilNow(int $archiveID, int $variableID, string $range, DateTimeImmutable $previousStart, array $previousValues): ?float
+    {
+        $now = new DateTimeImmutable();
+        $day = (int) $now->format('j') - 1 + $this->getDayFraction($now);
+        if ($range === 'day') {
+            return $this->sumUntil($previousValues, $this->getDayFraction($now) * 24);
+        }
+        if ($range === 'month') {
+            return $this->sumUntil($previousValues, $day);
         }
 
-        return [
-            'start'    => $start->format('Y-m-d'),
-            'values'   => array_map(static fn (float $value): float => round($value, 4), $values),
-            'total'    => round(array_sum($values), 4),
-            'previous' => round($previous, 4)
+        $month = (int) $now->format('n') - 1;
+        $monthStart = $previousStart->modify(sprintf('+%d months', $month));
+        $days = $this->getBars($archiveID, $variableID, 'month', $monthStart, $monthStart->modify('+1 month'));
+        return $days === null ? null : $this->sumUntil($previousValues, $month) + $this->sumUntil($days, $day);
+    }
+
+    private function sumUntil(array $values, float $position): float
+    {
+        $whole = (int) floor($position);
+        return array_sum(array_slice($values, 0, $whole)) + ($values[$whole] ?? 0.0) * ($position - $whole);
+    }
+
+    private function getDayFraction(DateTimeImmutable $time): float
+    {
+        return ((int) $time->format('G') * 3600 + (int) $time->format('i') * 60 + (int) $time->format('s')) / 86400;
+    }
+
+    private function roundAll(array $values): array
+    {
+        return array_map(static fn (float $value): float => round($value, 4), $values);
+    }
+
+    // Consumption since the last reading, from the archive (archive ID 0: not available) as bars per month.
+    // With a known meter reading the tile calculates the total itself, so it follows every new value.
+    private function getReading(array $meter, int $archiveID, ?DateTimeImmutable $first): ?array
+    {
+        $date = $meter['ReadingDate'];
+        if ($date === null) {
+            return null;
+        }
+        $reading = [
+            'date'   => $date->format('Y-m-d'),
+            'future' => $date > new DateTimeImmutable('today'),
+            'value'  => $meter['ReadingValue'],
+            'series' => null
         ];
+        if ($reading['future'] || $archiveID === 0) {
+            return $reading;
+        }
+
+        $since = $first !== null && $first > $date ? $first : null;
+        $start = $since ?? $date;
+        $values = $this->getMonthBars($archiveID, $meter['VariableID'], $start, new DateTimeImmutable('tomorrow'));
+        $previousStart = $this->getYearBefore($date);
+        $previousValues = null;
+        if ($first !== null && $first <= $previousStart) {
+            $previousValues = $this->getMonthBars($archiveID, $meter['VariableID'], $previousStart, $this->getYearBefore(new DateTimeImmutable()));
+        }
+        if ($values !== null) {
+            $reading['series'] = [
+                'start'          => $start->format('Y-m-d'),
+                'since'          => $since?->format('Y-m-d'),
+                'values'         => $this->roundAll($values),
+                'total'          => round(array_sum($values), 4),
+                'previousValues' => $previousValues === null ? null : $this->roundAll($previousValues),
+                'previous'       => $previousValues === null ? null : round(array_sum($previousValues), 4)
+            ];
+        }
+        return $reading;
+    }
+
+    // February 29 becomes February 28 instead of March 1, so the months stay aligned.
+    private function getYearBefore(DateTimeImmutable $time): DateTimeImmutable
+    {
+        $before = $time->modify('-1 year');
+        return $before->format('n') === $time->format('n') ? $before : $before->modify('-1 day');
+    }
+
+    // Incomplete months at both ends are read as days, everything between as months.
+    private function getMonthBars(int $archiveID, int $variableID, DateTimeImmutable $start, DateTimeImmutable $end): ?array
+    {
+        $month = static fn (DateTimeImmutable $time): int => (int) $time->format('Y') * 12 + (int) $time->format('n');
+        $final = $end->modify('-1 second');
+        $second = $start->modify('first day of next month');
+        $last = $final->modify('first day of this month')->setTime(0, 0);
+
+        $parts = $last < $second
+            ? [[self::LEVEL_DAY, $start, $end]]
+            : [[self::LEVEL_DAY, $start, $second], [self::LEVEL_MONTH, $second, $last], [self::LEVEL_DAY, $last, $end]];
+        $values = array_fill(0, max(1, $month($final) - $month($start) + 1), 0.0);
+        foreach ($parts as [$level, $from, $to]) {
+            if ($from >= $to) {
+                continue;
+            }
+            $records = $this->getAggregated($archiveID, $variableID, $level, $from, $to);
+            if ($records === null) {
+                return null;
+            }
+            foreach ($records as $record) {
+                $time = (new DateTimeImmutable('today'))->setTimestamp($record['TimeStamp']);
+                $share = $time->format('Y-m-d') === $end->format('Y-m-d') ? $this->getDayFraction($end) : 1.0;
+                $values[$month($time) - $month($start)] += $record['Avg'] * $share;
+            }
+        }
+        return $values;
     }
 
     private function getStart(string $range, int $offset): DateTimeImmutable
@@ -307,13 +487,13 @@ class MeterTile extends IPSModuleStrict
         };
     }
 
-    private function getAggregated(int $archiveID, int $variableID, int $level, DateTimeImmutable $start, DateTimeImmutable $end): array
+    private function getAggregated(int $archiveID, int $variableID, int $level, DateTimeImmutable $start, DateTimeImmutable $end): ?array
     {
         // Warnings occur while the archive is re-aggregating; the next refresh tries again.
         $records = @AC_GetAggregatedValues($archiveID, $variableID, $level, $start->getTimestamp(), $end->getTimestamp() - 1, 0);
         if (!is_array($records)) {
             $this->SendDebug('Archive', 'No aggregated values for variable ' . $variableID, 0);
-            return [];
+            return null;
         }
         return $records;
     }

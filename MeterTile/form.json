@@ -28,9 +28,63 @@
         { "caption": "Variable", "name": "VariableID", "width": "300px", "add": 0, "edit": { "type": "SelectVariable", "validVariableTypes": [1, 2] } },
         { "caption": "Meter number", "name": "Number", "width": "170px", "add": "", "edit": { "type": "ValidationTextBox" } },
         { "caption": "Location", "name": "Location", "width": "150px", "add": "", "edit": { "type": "ValidationTextBox" } },
-        { "caption": "Unit (empty = by type)", "name": "Unit", "width": "170px", "add": "", "edit": { "type": "ValidationTextBox" } },
-        { "caption": "Decimals", "name": "Digits", "width": "110px", "add": 3, "edit": { "type": "NumberSpinner", "minimum": 0, "maximum": 4 } },
-        { "caption": "Calibrated until (year, 0 = none)", "name": "CalibratedUntil", "width": "230px", "add": 0, "edit": { "type": "NumberSpinner", "minimum": 0, "maximum": 2100 } }
+        { "caption": "Unit", "name": "Unit", "width": "100px", "add": "", "visible": false, "save": true },
+        { "caption": "Decimals", "name": "Digits", "width": "110px", "add": 3, "visible": false, "save": true },
+        { "caption": "Calibrated until", "name": "CalibratedUntil", "width": "130px", "add": 0, "visible": false, "save": true },
+        { "caption": "Date of the last reading", "name": "ReadingDate", "width": "150px", "add": "{\"year\":0,\"month\":0,\"day\":0}", "visible": false, "save": true },
+        { "caption": "Meter reading on that date is known", "name": "ReadingValueKnown", "width": "100px", "add": false, "visible": false, "save": true },
+        { "caption": "Meter reading", "name": "ReadingValue", "width": "130px", "add": 0, "visible": false, "save": true }
+      ],
+      "form": [
+        {
+          "type": "RowLayout",
+          "items": [
+            { "type": "ValidationTextBox", "name": "Name", "caption": "Name" },
+            {
+              "type": "Select", "name": "Type", "caption": "Type",
+              "options": [
+                { "caption": "Water", "value": "water" },
+                { "caption": "Electricity", "value": "power" },
+                { "caption": "Electricity feed-in", "value": "feedin" },
+                { "caption": "Gas", "value": "gas" },
+                { "caption": "Heat", "value": "heat" },
+                { "caption": "Other", "value": "other" }
+              ]
+            }
+          ]
+        },
+        { "type": "SelectVariable", "name": "VariableID", "caption": "Variable", "validVariableTypes": [1, 2], "width": "620px" },
+        {
+          "type": "RowLayout",
+          "items": [
+            { "type": "ValidationTextBox", "name": "Number", "caption": "Meter number" },
+            { "type": "ValidationTextBox", "name": "Location", "caption": "Location" }
+          ]
+        },
+        {
+          "type": "RowLayout",
+          "items": [
+            { "type": "ValidationTextBox", "name": "Unit", "caption": "Unit (empty = by type)" },
+            { "type": "NumberSpinner", "name": "Digits", "caption": "Decimals", "minimum": 0, "maximum": 4 }
+          ]
+        },
+        { "type": "NumberSpinner", "name": "CalibratedUntil", "caption": "Calibrated until (year, 0 = none)", "minimum": 0, "maximum": 2100 },
+        { "type": "Label", "caption": "Last reading", "bold": true },
+        { "type": "Label", "caption": "The tile shows the consumption since this date. With the meter reading it is calculated exactly, otherwise from the archive starting at midnight." },
+        { "type": "SelectDate", "name": "ReadingDate", "caption": "Date of the last reading" },
+        {
+          "type": "CheckBox", "name": "ReadingValueKnown", "caption": "Meter reading on that date is known",
+          "items": [
+            { "type": "NumberSpinner", "name": "ReadingValue", "caption": "Meter reading", "digits": 3, "moreDigits": true, "minimum": 0 }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Select", "name": "TileConsumption", "caption": "Consumption in the normal tile",
+      "options": [
+        { "caption": "This year", "value": "year" },
+        { "caption": "Since the last reading", "value": "reading" }
       ]
     }
   ],

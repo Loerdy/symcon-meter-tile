@@ -37,7 +37,28 @@
       "Last month": "Vormonat",
       "This year": "Dieses Jahr",
       "Last year": "Vorjahr",
-      "o'clock": "Uhr"
+      "o'clock": "Uhr",
+      "Unit": "Einheit",
+      "Calibrated until": "Geeicht bis",
+      "Last reading": "Letzte Ablesung",
+      "The tile shows the consumption since this date. With the meter reading it is calculated exactly, otherwise from the archive starting at midnight.": "Die Kachel zeigt den Verbrauch seit diesem Datum. Mit dem Zählerstand wird er genau berechnet, sonst aus dem Archiv ab 0 Uhr.",
+      "Date of the last reading": "Datum der letzten Ablesung",
+      "Meter reading on that date is known": "Zählerstand an diesem Tag ist bekannt",
+      "Meter reading": "Zählerstand",
+      "Consumption in the normal tile": "Verbrauch in der normalen Kachel",
+      "Since the last reading": "Seit der letzten Ablesung",
+      "Reading": "Ablesung",
+      "Since reading": "Seit Ablesung",
+      "Yesterday until now": "Gestern bis jetzt",
+      "Last month until now": "Vormonat bis jetzt",
+      "Last year until now": "Vorjahr bis jetzt",
+      "Same period last year": "Vorjahreszeitraum",
+      "Previous period": "Zuvor",
+      "recorded from %s": "erfasst ab %s",
+      "Archive data currently not available": "Archivdaten zurzeit nicht verfügbar",
+      "The reading date is in the future": "Das Ablesedatum liegt in der Zukunft",
+      "The last reading is higher than the current one": "Der abgelesene Stand ist höher als der aktuelle",
+      "Consumption since reading only recorded from %s": "Verbrauch seit Ablesung erst ab %s erfasst"
     }
   }
 }
