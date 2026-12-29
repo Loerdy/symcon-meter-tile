@@ -9,6 +9,7 @@ Das Format orientiert sich an Keep a Changelog, die Versionierung an Semantic Ve
 
 - Kachel (HTML-SDK) für einen oder mehrere Zähler mit Rollenzählwerk, Verbrauch für Tag, Monat und Jahr samt Vergleich mit dem vorherigen Zeitraum bis zum gleichen Zeitpunkt und blätterbarem Diagramm.
 - Verbrauch seit der letzten Ablesung je Zähler, wahlweise mit abgelesenem Zählerstand, samt Diagramm und Vergleich mit dem Vorjahreszeitraum.
+- Mehrere Ablesungen je Zähler: Die maximierte Kachel vergleicht die Zeiträume dazwischen mit Verbrauch gesamt und pro Tag. Ein bereits eingetragenes Ablesedatum wird übernommen.
 - Einstellung, ob die normale Kachel den Verbrauch dieses Jahres oder seit der letzten Ablesung zeigt.
 - Name, Typ, Zählernummer, Standort, Einheit, Nachkommastellen und Eichjahr je Zähler einstellbar.
 - Eigene Ansichten für die maximierte Kachel auf Desktop, Tablet und Handy mit Zählerliste, Werteachse und Vorzeitraum im Diagramm. Bis zu drei Zähler stehen nebeneinander über dem Inhalt, mehr in einer Liste daneben.

@@ -40,11 +40,6 @@
       "o'clock": "Uhr",
       "Unit": "Einheit",
       "Calibrated until": "Geeicht bis",
-      "Last reading": "Letzte Ablesung",
-      "The tile shows the consumption since this date. With the meter reading it is calculated exactly, otherwise from the archive starting at midnight.": "Die Kachel zeigt den Verbrauch seit diesem Datum. Mit dem Zählerstand wird er genau berechnet, sonst aus dem Archiv ab 0 Uhr.",
-      "Date of the last reading": "Datum der letzten Ablesung",
-      "Meter reading on that date is known": "Zählerstand an diesem Tag ist bekannt",
-      "Meter reading": "Zählerstand",
       "Consumption in the normal tile": "Verbrauch in der normalen Kachel",
       "Since the last reading": "Seit der letzten Ablesung",
       "Reading": "Ablesung",
@@ -56,9 +51,18 @@
       "Previous period": "Zuvor",
       "recorded from %s": "erfasst ab %s",
       "Archive data currently not available": "Archivdaten zurzeit nicht verfügbar",
-      "The reading date is in the future": "Das Ablesedatum liegt in der Zukunft",
       "The last reading is higher than the current one": "Der abgelesene Stand ist höher als der aktuelle",
-      "Consumption since reading only recorded from %s": "Verbrauch seit Ablesung erst ab %s erfasst"
+      "Consumption since reading only recorded from %s": "Verbrauch seit Ablesung erst ab %s erfasst",
+      "Readings": "Ablesungen",
+      "The latest reading starts the current period, earlier ones are the limits of the periods before. With meter readings the consumption is calculated exactly, otherwise from the archive starting at midnight.": "Mit der neuesten Ablesung beginnt der laufende Zeitraum, frühere begrenzen die Zeiträume davor. Mit Zählerständen wird der Verbrauch genau berechnet, sonst aus dem Archiv ab 0 Uhr.",
+      "Date (DD.MM.YYYY)": "Datum (TT.MM.JJJJ)",
+      "Meter reading (0 = unknown)": "Zählerstand (0 = unbekannt)",
+      "A reading date is invalid or in the future": "Ein Ablesedatum ist ungültig oder liegt in der Zukunft",
+      "Period": "Zeitraum",
+      "Consumption": "Verbrauch",
+      "Per day": "Pro Tag",
+      "since": "seit",
+      "No archive data for this period": "Keine Archivdaten für diesen Zeitraum"
     }
   }
 }

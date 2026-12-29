@@ -88,6 +88,40 @@ class MeterTile extends IPSModuleStrict
         $this->sendState();
     }
 
+    // Version 0.1 stored a single reading per meter in three fields; it becomes the first entry of the list.
+    public function Migrate(string $JSONData): string
+    {
+        parent::Migrate($JSONData);
+
+        $data = json_decode($JSONData);
+        $rows = is_string($data->configuration->Meters ?? null) ? json_decode($data->configuration->Meters, true) : null;
+        if (!is_array($rows)) {
+            return '';
+        }
+        $changed = false;
+        foreach ($rows as &$row) {
+            if (!is_array($row) || isset($row['Readings'])) {
+                continue;
+            }
+            $readings = self::readLegacyReading($row);
+            if ($readings === []) {
+                continue;
+            }
+            $row['Readings'] = $readings;
+            unset($row['ReadingDate'], $row['ReadingValueKnown'], $row['ReadingValue']);
+            $changed = true;
+        }
+        unset($row);
+
+        $meters = $changed ? json_encode($rows) : false;
+        if ($meters === false) {
+            return '';
+        }
+        $data->configuration->Meters = $meters;
+        $result = json_encode($data);
+        return $result === false ? '' : $result;
+    }
+
     public function MessageSink(int $TimeStamp, int $SenderID, int $Message, array $Data): void
     {
         switch ($Message) {
@@ -157,23 +191,52 @@ class MeterTile extends IPSModuleStrict
                 'Unit'            => $unit !== '' ? $unit : self::DEFAULT_UNITS[$type],
                 'Digits'          => max(0, min(4, (int) ($row['Digits'] ?? 3))),
                 'CalibratedUntil' => max(0, (int) ($row['CalibratedUntil'] ?? 0)),
-                'ReadingDate'     => self::parseDate($row['ReadingDate'] ?? null),
-                'ReadingValue'    => ($row['ReadingValueKnown'] ?? false) === true ? (float) ($row['ReadingValue'] ?? 0) : null
+                'Readings'        => self::readReadings($row['Readings'] ?? self::readLegacyReading($row))
             ];
         }, array_values(array_filter($rows, 'is_array')));
     }
 
-    // SelectDate stores a JSON object with year, month and day; all are 0 if no date is selected.
-    private static function parseDate(mixed $value): ?DateTimeImmutable
+    // Returns valid readings as [date, value or null], newest first, and whether a date had to be ignored.
+    private static function readReadings(mixed $rows): array
     {
-        $date = is_string($value) ? json_decode($value, true) : $value;
-        if (!is_array($date)) {
+        $rows = is_string($rows) ? json_decode($rows, true) : $rows;
+        $today = new DateTimeImmutable('today');
+        $list = [];
+        $ignored = false;
+        foreach (is_array($rows) ? $rows : [] as $row) {
+            $date = is_array($row) ? self::parseDate((string) ($row['Date'] ?? '')) : null;
+            if ($date === null || $date > $today) {
+                $ignored = true;
+                continue;
+            }
+            $value = (float) ($row['Value'] ?? 0);
+            $list[$date->format('Y-m-d')] = ['date' => $date, 'value' => $value > 0 ? $value : null];
+        }
+        krsort($list);
+        return ['list' => array_values($list), 'ignored' => $ignored];
+    }
+
+    private static function parseDate(string $text): ?DateTimeImmutable
+    {
+        if (preg_match('/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/', trim($text), $match) !== 1) {
             return null;
         }
-        $year = (int) ($date['year'] ?? 0);
-        $month = (int) ($date['month'] ?? 0);
-        $day = (int) ($date['day'] ?? 0);
+        [, $day, $month, $year] = array_map('intval', $match);
         return $year >= 1970 && checkdate($month, $day, $year) ? (new DateTimeImmutable('today'))->setDate($year, $month, $day) : null;
+    }
+
+    // SelectDate stored a JSON object with year, month and day; all are 0 if no date was selected.
+    private static function readLegacyReading(array $row): array
+    {
+        $date = $row['ReadingDate'] ?? null;
+        $date = is_string($date) ? json_decode($date, true) : $date;
+        if (!is_array($date) || (int) ($date['year'] ?? 0) === 0) {
+            return [];
+        }
+        return [[
+            'Date'  => sprintf('%02d.%02d.%04d', $date['day'] ?? 0, $date['month'] ?? 0, $date['year']),
+            'Value' => ($row['ReadingValueKnown'] ?? false) === true ? (float) ($row['ReadingValue'] ?? 0) : 0
+        ]];
     }
 
     private function isUsable(int $variableID): bool
@@ -212,7 +275,8 @@ class MeterTile extends IPSModuleStrict
                 },
                 'first'           => $first?->format('Y-m-d'),
                 'series'          => $series,
-                'reading'         => $this->getReading($meter, $series !== null ? $archiveID : 0, $first)
+                'reading'         => $this->getReading($meter, $series !== null ? $archiveID : 0, $first),
+                'readingIgnored'  => $meter['Readings']['ignored']
             ];
         }
 
@@ -248,8 +312,9 @@ class MeterTile extends IPSModuleStrict
         $meters = $this->readMeters();
         if (
             !is_int($index) || !isset($meters[$index])
-            || !is_string($range) || !isset(self::RANGES[$range])
+            || !is_string($range) || (!isset(self::RANGES[$range]) && $range !== 'reading')
             || !is_int($offset) || $offset < 0 || $offset > self::MAX_OFFSET
+            || ($range === 'reading' && !isset($meters[$index]['Readings']['list'][$offset]))
         ) {
             $this->SendDebug('LoadSeries', 'Invalid request.', 0);
             return;
@@ -258,9 +323,13 @@ class MeterTile extends IPSModuleStrict
         $archiveID = $this->getArchiveID();
         $variableID = $meters[$index]['VariableID'];
         // Without an answer the tile would wait forever, so failures are answered with null.
-        $series = $this->isUsable($variableID) && $this->isCounter($archiveID, $variableID)
-            ? $this->getSeries($archiveID, $variableID, $range, $offset, $this->getFirstTimes($archiveID)[$variableID] ?? null)
-            : null;
+        $series = null;
+        if ($this->isUsable($variableID) && $this->isCounter($archiveID, $variableID)) {
+            $first = $this->getFirstTimes($archiveID)[$variableID] ?? null;
+            $series = $range === 'reading'
+                ? $this->getReadingSeries($archiveID, $variableID, $meters[$index]['Readings']['list'], $offset, $first)
+                : $this->getSeries($archiveID, $variableID, $range, $offset, $first);
+        }
         $this->send([
             'type'   => 'series',
             'meter'  => $index,
@@ -402,43 +471,69 @@ class MeterTile extends IPSModuleStrict
         return array_map(static fn (float $value): float => round($value, 4), $values);
     }
 
-    // Consumption since the last reading, from the archive (archive ID 0: not available) as bars per month.
-    // With a known meter reading the tile calculates the total itself, so it follows every new value.
+    // The last reading with the consumption since then, and the periods between earlier readings.
+    // With a known meter reading the tile calculates the current total itself, so it follows every new value.
     private function getReading(array $meter, int $archiveID, ?DateTimeImmutable $first): ?array
     {
-        $date = $meter['ReadingDate'];
-        if ($date === null) {
+        $readings = $meter['Readings']['list'];
+        if ($readings === []) {
             return null;
         }
-        $reading = [
-            'date'   => $date->format('Y-m-d'),
-            'future' => $date > new DateTimeImmutable('today'),
-            'value'  => $meter['ReadingValue'],
-            'series' => null
+        $periods = [];
+        for ($index = 1; $index < count($readings); $index++) {
+            $periods[] = [
+                'start' => $readings[$index]['date']->format('Y-m-d'),
+                'end'   => $readings[$index - 1]['date']->format('Y-m-d'),
+                'total' => $this->getExactTotal($readings, $index)
+            ];
+        }
+        return [
+            'date'    => $readings[0]['date']->format('Y-m-d'),
+            'value'   => $readings[0]['value'],
+            'series'  => $archiveID > 0 ? $this->getReadingSeries($archiveID, $meter['VariableID'], $readings, 0, $first) : null,
+            'periods' => $periods
         ];
-        if ($reading['future'] || $archiveID === 0) {
-            return $reading;
+    }
+
+    // Difference of two known readings. A lower newer reading means that the meter was replaced: null, use the archive.
+    private function getExactTotal(array $readings, int $index): ?float
+    {
+        $from = $readings[$index]['value'];
+        $to = $readings[$index - 1]['value'] ?? null;
+        return $from !== null && $to !== null && $to >= $from ? round($to - $from, 4) : null;
+    }
+
+    // Bars per month from a reading to the next one, or until now for the last reading (index 0).
+    private function getReadingSeries(int $archiveID, int $variableID, array $readings, int $index, ?DateTimeImmutable $first): ?array
+    {
+        $date = $readings[$index]['date'];
+        $end = $index > 0 ? $readings[$index - 1]['date'] : new DateTimeImmutable('tomorrow');
+        $exact = $index > 0 ? $this->getExactTotal($readings, $index) : null;
+        $since = $first !== null && $first > $date ? $first : null;
+        if ($since !== null && $since >= $end) {
+            // Completely before the archive: only known readings can provide a total.
+            return ['start' => $date->format('Y-m-d'), 'since' => null, 'values' => [], 'total' => $exact, 'previousValues' => null, 'previous' => null];
         }
 
-        $since = $first !== null && $first > $date ? $first : null;
         $start = $since ?? $date;
-        $values = $this->getMonthBars($archiveID, $meter['VariableID'], $start, new DateTimeImmutable('tomorrow'));
+        $values = $this->getMonthBars($archiveID, $variableID, $start, $end);
         $previousStart = $this->getYearBefore($date);
         $previousValues = null;
         if ($first !== null && $first <= $previousStart) {
-            $previousValues = $this->getMonthBars($archiveID, $meter['VariableID'], $previousStart, $this->getYearBefore(new DateTimeImmutable()));
+            $previousEnd = $this->getYearBefore($index > 0 ? $end : new DateTimeImmutable());
+            $previousValues = $this->getMonthBars($archiveID, $variableID, $previousStart, $previousEnd);
         }
-        if ($values !== null) {
-            $reading['series'] = [
-                'start'          => $start->format('Y-m-d'),
-                'since'          => $since?->format('Y-m-d'),
-                'values'         => $this->roundAll($values),
-                'total'          => round(array_sum($values), 4),
-                'previousValues' => $previousValues === null ? null : $this->roundAll($previousValues),
-                'previous'       => $previousValues === null ? null : round(array_sum($previousValues), 4)
-            ];
+        if ($values === null) {
+            return null;
         }
-        return $reading;
+        return [
+            'start'          => $start->format('Y-m-d'),
+            'since'          => $exact === null ? $since?->format('Y-m-d') : null,
+            'values'         => $this->roundAll($values),
+            'total'          => $exact ?? round(array_sum($values), 4),
+            'previousValues' => $previousValues === null ? null : $this->roundAll($previousValues),
+            'previous'       => $previousValues === null ? null : round(array_sum($previousValues), 4)
+        ];
     }
 
     // February 29 becomes February 28 instead of March 1, so the months stay aligned.

@@ -24,17 +24,18 @@ Das Modul zeigt Wasser-, Strom-, Gas- und Wärmezähler in einer eigenen Kachel 
 | Einheit | leer lassen für m³ (Wasser, Gas), kWh (Strom) oder MWh (Wärme) |
 | Nachkommastellen | Zahl der roten Rollen im Zählwerk |
 | Geeicht bis | Jahr; im Ablaufjahr und danach erscheint ein Hinweis. 0 schaltet ihn aus |
-| Datum der letzten Ablesung | ab diesem Tag zählt der Verbrauch „Seit Ablesung“; leer lassen, wenn er nicht gebraucht wird |
-| Zählerstand an diesem Tag | freiwillig; damit wird der Verbrauch seit Ablesung genau berechnet |
+| Ablesungen | beliebig viele Ablesetage im Format TT.MM.JJJJ; leer lassen, wenn sie nicht gebraucht werden. Der Zählerstand ist freiwillig, 0 bedeutet unbekannt |
 
 Ein Stromzähler mit Bezug und Einspeisung bekommt zwei Zeilen mit derselben Zählernummer. Mehrere Zähler lassen sich in der Kachel umschalten; für getrennte Kacheln mehrere Instanzen anlegen.
 
 ## Verbrauch seit Ablesung
 
-- **Mit Zählerstand:** aktueller Stand minus abgelesener Stand. Das passt zur Abrechnung und funktioniert auch ohne Archiv.
+Die neueste Ablesung bestimmt den Verbrauch „Seit Ablesung“. Zwischen je zwei Ablesungen liegt ein früherer Zeitraum. Die maximierte Kachel zeigt im Reiter „Ablesung“ alle Zeiträume mit Verbrauch gesamt und pro Tag; Antippen oder die Pfeile zeigen das Diagramm dazu.
+
+- **Mit Zählerstand:** aktueller Stand minus abgelesener Stand, bei früheren Zeiträumen die Differenz der beiden Ablesungen. Das passt zur Abrechnung und funktioniert auch ohne Archiv.
 - **Nur mit Datum:** Summe aus dem Archiv ab 0 Uhr des Ablesetags. Beginnt die Aufzeichnung erst später, erscheint ein Hinweis.
 - Die Balken im Reiter „Ablesung“ kommen immer aus dem Archiv. Ihre Summe kann deshalb etwas vom genau berechneten Verbrauch abweichen.
-- Nach einem Zählerwechsel Datum und Zählerstand des neuen Zählers eintragen.
+- Nach einem Zählerwechsel Datum und Zählerstand des neuen Zählers als weitere Ablesung eintragen. Ist ein Stand niedriger als der vorherige, wird der Zeitraum davor aus dem Archiv berechnet.
 - Hat ein Zähler kein Ablesedatum, zeigt die normale Kachel für ihn den Verbrauch dieses Jahres.
 
 ## Kachel

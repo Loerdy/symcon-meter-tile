@@ -31,9 +31,7 @@
         { "caption": "Unit", "name": "Unit", "width": "100px", "add": "", "visible": false, "save": true },
         { "caption": "Decimals", "name": "Digits", "width": "110px", "add": 3, "visible": false, "save": true },
         { "caption": "Calibrated until", "name": "CalibratedUntil", "width": "130px", "add": 0, "visible": false, "save": true },
-        { "caption": "Date of the last reading", "name": "ReadingDate", "width": "150px", "add": "{\"year\":0,\"month\":0,\"day\":0}", "visible": false, "save": true },
-        { "caption": "Meter reading on that date is known", "name": "ReadingValueKnown", "width": "100px", "add": false, "visible": false, "save": true },
-        { "caption": "Meter reading", "name": "ReadingValue", "width": "130px", "add": 0, "visible": false, "save": true }
+        { "caption": "Readings", "name": "Readings", "width": "150px", "add": [], "visible": false, "save": true, "edit": { "type": "List" } }
       ],
       "form": [
         {
@@ -69,13 +67,12 @@
           ]
         },
         { "type": "NumberSpinner", "name": "CalibratedUntil", "caption": "Calibrated until (year, 0 = none)", "minimum": 0, "maximum": 2100 },
-        { "type": "Label", "caption": "Last reading", "bold": true },
-        { "type": "Label", "caption": "The tile shows the consumption since this date. With the meter reading it is calculated exactly, otherwise from the archive starting at midnight." },
-        { "type": "SelectDate", "name": "ReadingDate", "caption": "Date of the last reading" },
+        { "type": "Label", "caption": "The latest reading starts the current period, earlier ones are the limits of the periods before. With meter readings the consumption is calculated exactly, otherwise from the archive starting at midnight." },
         {
-          "type": "CheckBox", "name": "ReadingValueKnown", "caption": "Meter reading on that date is known",
-          "items": [
-            { "type": "NumberSpinner", "name": "ReadingValue", "caption": "Meter reading", "digits": 3, "moreDigits": true, "minimum": 0 }
+          "type": "List", "name": "Readings", "caption": "Readings", "rowCount": 5, "add": true, "delete": true,
+          "columns": [
+            { "caption": "Date (DD.MM.YYYY)", "name": "Date", "width": "200px", "add": "", "edit": { "type": "ValidationTextBox", "validate": "^[0-9]{1,2}\\.[0-9]{1,2}\\.[0-9]{4}$" } },
+            { "caption": "Meter reading (0 = unknown)", "name": "Value", "width": "auto", "add": 0, "edit": { "type": "NumberSpinner", "digits": 3, "moreDigits": true, "minimum": 0 } }
           ]
         }
       ]
