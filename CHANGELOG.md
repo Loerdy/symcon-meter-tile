@@ -11,7 +11,7 @@ Das Format orientiert sich an Keep a Changelog, die Versionierung an Semantic Ve
 - Verbrauch seit der letzten Ablesung je Zähler, wahlweise mit abgelesenem Zählerstand, samt Diagramm und Vergleich mit dem Vorjahreszeitraum.
 - Einstellung, ob die normale Kachel den Verbrauch dieses Jahres oder seit der letzten Ablesung zeigt.
 - Name, Typ, Zählernummer, Standort, Einheit, Nachkommastellen und Eichjahr je Zähler einstellbar.
-- Eigene Ansichten für die maximierte Kachel auf Desktop, Tablet und Handy mit Zählerliste, Werteachse und Vorzeitraum im Diagramm.
+- Eigene Ansichten für die maximierte Kachel auf Desktop, Tablet und Handy mit Zählerliste, Werteachse und Vorzeitraum im Diagramm. Bis zu drei Zähler stehen nebeneinander über dem Inhalt, mehr in einer Liste daneben.
 - Deutsche Übersetzung.
 
 ### Fixed

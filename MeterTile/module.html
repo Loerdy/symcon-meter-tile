@@ -179,6 +179,12 @@
         .plot { grid-template-rows: minmax(0, 1fr) 1.7em; }
         .legend { display: flex; }
     }
+    /* Up to three meters fit side by side above the detail, which then uses the full width. */
+    @container tile (min-width: 800px) and (min-height: 600px) {
+        .few { flex-direction: column; gap: clamp(16px, 3cqh, 30px); }
+        .few .meters { flex-direction: row; width: auto; }
+        .few .meters button { flex: 1 1 0; min-width: 0; }
+    }
     @media (prefers-reduced-motion: reduce) { .wheel div { transition: none; } }
 </style>
 
@@ -247,7 +253,7 @@
     $('older').setAttribute('aria-label', translate('Earlier'));
     $('newer').setAttribute('aria-label', translate('Later'));
 
-    // Small amounts are easier to read in the smaller unit: 0.257 m³ -> 257 l
+    // Small amounts are easier to read in the smaller unit: 0.257 m³ -> 257 l. No line break between number and unit.
     function scaleFor(value, meter) {
         var smaller = SMALLER[meter.unit];
         return smaller && value < 1 && !(meter.unit === 'm³' && meter.type === 'gas') ? { unit: smaller[0], factor: smaller[1] } : { unit: meter.unit, factor: 1 };
@@ -257,7 +263,7 @@
         var scale = scaleFor(value, meter);
         value *= scale.factor;
         var digits = scale.unit === 'l' ? 0 : scale.factor > 1 ? 1 : value < 10 ? 2 : value < 1000 ? 1 : 0;
-        return value.toLocaleString([], { maximumFractionDigits: digits }) + ' ' + scale.unit;
+        return value.toLocaleString([], { maximumFractionDigits: digits }) + '\u00a0' + scale.unit;
     }
 
     // A meter does not round up: 1234.9996 is still 1234.999. toFixed first avoids floating point errors.
@@ -267,7 +273,7 @@
     }
 
     function reading(meter) {
-        return meter.value === null ? '–' : Number(truncated(meter)).toLocaleString([], { minimumFractionDigits: meter.digits, maximumFractionDigits: meter.digits }) + ' ' + meter.unit;
+        return meter.value === null ? '–' : Number(truncated(meter)).toLocaleString([], { minimumFractionDigits: meter.digits, maximumFractionDigits: meter.digits }) + '\u00a0' + meter.unit;
     }
 
     function parseDate(text) {
@@ -372,6 +378,7 @@
     function renderMeters() {
         var box = $('meters');
         box.hidden = meters.length < 2;
+        $('layout').classList.toggle('few', meters.length < 4);
         while (box.children.length > meters.length) { box.lastElementChild.remove(); }
         meters.forEach(function (meter, index) {
             var button = box.children[index];
