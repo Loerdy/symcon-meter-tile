@@ -1,6 +1,6 @@
 # Zähler-Kachel – Umsetzungsplan
 
-Stand: 29.12.2026. Der Code für Version 0.1.0 liegt im Repository. Er ist mit den Symcon-Stubs und simulierten Archivdaten geprüft, aber noch nicht in IP-Symcon.
+Stand: 29.12.2026. Version 0.1.0 ist veröffentlicht und läuft in IP-Symcon mit zwei Wasserzählern. Offene Punkte sind unten nicht abgehakt.
 
 ## 1. Entscheidungen
 
@@ -25,16 +25,16 @@ Kachel ──── LoadSeries (Blättern) ──→ Archiv ──────�
 ## 3. Schritte
 
 - [x] Zwei GUIDs eintragen (`library.json`, `MeterTile/module.json`).
-- [ ] Leeres GitHub-Repository `symcon-meter-tile` anlegen, Commit, Push.
-- [ ] Aggregationstyp der Zählervariablen im Archiv prüfen: „Zähler“.
+- [x] Leeres GitHub-Repository `symcon-meter-tile` anlegen, Commit, Push.
+- [x] Aggregationstyp der Zählervariablen im Archiv prüfen: „Zähler“.
 - [ ] Instanz mit den Wasserzählern Innen und Außen anlegen, Tageswert mit dem Symcon-Diagramm vergleichen.
 - [ ] Strom (Bezug, Einspeisung) und Fernwärme ergänzen.
 - [ ] Blättern zu gestern, Vormonat und Vorjahr testen, auch mit zwei offenen Kacheln.
-- [ ] Zeilendialog der Zählerliste testen: Ablesungen speichern, Zeile erneut öffnen, übernommenes altes Datum prüfen.
+- [x] Zeilendialog der Zählerliste testen: Ablesungen speichern, Zeile erneut öffnen, übernommenes altes Datum prüfen.
 - [ ] Verbrauch seit Ablesung mit und ohne Zählerstand prüfen.
 - [ ] Kachel klein, groß und maximiert ansehen, in Browser und App.
 - [ ] IP-Symcon neu starten.
-- [ ] Release 0.1.0 mit Changelog-Eintrag und Tag.
+- [x] Release 0.1.0 mit Changelog-Eintrag und Tag.
 
 ## 4. Mögliche Erweiterungen
 

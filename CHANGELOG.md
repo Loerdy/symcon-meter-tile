@@ -5,6 +5,8 @@ Das Format orientiert sich an Keep a Changelog, die Versionierung an Semantic Ve
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-29
+
 ### Added
 
 - Kachel (HTML-SDK) für einen oder mehrere Zähler mit Rollenzählwerk, Verbrauch für Tag, Monat und Jahr samt Vergleich mit dem vorherigen Zeitraum bis zum gleichen Zeitpunkt und blätterbarem Diagramm.
